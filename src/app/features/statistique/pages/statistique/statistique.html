@@ -1,0 +1,222 @@
+<div class="statistiques-page">
+  <!-- En-tête -->
+  <div class="stats-header">
+    <h1 class="stats-title">Statistiques et Reporting</h1>
+    <p class="stats-subtitle">Vue d'ensemble des demandes d'évolution</p>
+  </div>
+
+  <!-- Message d'erreur -->
+  <div *ngIf="errorMessage" class="error-state">
+    <i class="bi bi-exclamation-triangle"></i>
+    <p>{{ errorMessage }}</p>
+    <button class="btn-retry" (click)="loadStatistiques()">
+      <i class="bi bi-arrow-clockwise"></i> Réessayer
+    </button>
+  </div>
+
+  <!-- Contenu principal -->
+  <ng-container *ngIf="stats">
+    <!-- Cartes de statistiques principales -->
+    <div class="stats-grid">
+      <!-- Total des demandes -->
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-primary">
+          <i class="bi bi-graph-up"></i>
+        </div>
+        <div class="stat-content">
+          <h3 class="stat-label">Total des demandes</h3>
+          <p class="stat-value">{{ stats.totalDemandes }}</p>
+        </div>
+      </div>
+
+      <!-- Demandes résolues -->
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-success">
+          <i class="bi bi-check-circle"></i>
+        </div>
+        <div class="stat-content">
+          <h3 class="stat-label">Demandes résolues</h3>
+          <p class="stat-value">{{ stats.demandesResolues }}</p>
+          <span class="stat-percentage">{{ getPercentage(stats.demandesResolues) }}%</span>
+        </div>
+      </div>
+
+      <!-- En cours -->
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-warning">
+          <i class="bi bi-hourglass"></i>
+        </div>
+        <div class="stat-content">
+          <h3 class="stat-label">En cours</h3>
+          <p class="stat-value">{{ stats.demandesEnCours }}</p>
+        </div>
+      </div>
+
+      <!-- Demandes rejetées -->
+      <div class="stat-card">
+        <div class="stat-icon stat-icon-danger">
+          <i class="bi bi-graph-down"></i>
+        </div>
+        <div class="stat-content">
+          <h3 class="stat-label">Demandes rejetées</h3>
+          <p class="stat-value">{{ stats.demandesRejetees }}</p>
+          <span class="stat-percentage">{{ getPercentage(stats.demandesRejetees) }}%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI secondaires -->
+    <div class="kpi-grid">
+      <div class="stat-card">
+        <div class="stat-content" style="text-align: center;">
+          <h3 class="stat-label">Délai moyen de résolution</h3>
+          <p class="stat-value" style="color: #2563eb;">{{ stats.delaiMoyen }}</p>
+          <span class="stat-description">jours en moyenne</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-content" style="text-align: center;">
+          <h3 class="stat-label">Taux de satisfaction</h3>
+          <p class="stat-value" style="color: #10b981;">87%</p>
+          <span class="stat-description">basé sur les retours</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <div class="stat-content" style="text-align: center;">
+          <h3 class="stat-label">Demandes urgentes</h3>
+          <p class="stat-value" style="color: #dc2626;">{{ stats.demandesParPriorite['URGENT'] || 0 }}</p>
+          <span class="stat-description">en attente de traitement</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Graphiques -->
+    <div class="charts-grid">
+      <!-- Répartition par statut - PIE CHART en premier -->
+      <div class="chart-card chart-card-large">
+        <h3 class="chart-title">Répartition par statut</h3>
+        <div class="chart-placeholder" *ngIf="statusLabels.length > 0">
+          <div class="pie-chart-container">
+            <svg class="pie-chart" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <defs>
+                <filter id="pie-shadow" x="-50%" y="-50%" width="200%" height="200%">
+                  <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.15"/>
+                </filter>
+              </defs>
+              <g filter="url(#pie-shadow)">
+                <path 
+                  *ngFor="let item of getPieChartData(); let i = index"
+                  [attr.d]="getPiePathData(i, getStatusTotal())"
+                  [attr.fill]="item.color"
+                  class="pie-slice"
+                  (mouseenter)="$any($event).target.style.opacity = '0.8'"
+                  (mouseleave)="$any($event).target.style.opacity = '1'">
+                </path>
+              </g>
+            </svg>
+            <div class="pie-legend">
+              <div class="legend-item" *ngFor="let item of getPieChartData()">
+                <div class="legend-color" [style.backgroundColor]="item.color"></div>
+                <div class="legend-text">
+                  <span class="legend-label">{{ item.label }}</span>
+                  <span class="legend-value">{{ item.value }} ({{ item.percentage }}%)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div *ngIf="statusLabels.length === 0" class="empty-chart">
+          Aucune donnée disponible
+        </div>
+      </div>
+
+      <!-- Répartition par priorité -->
+      <div class="chart-card">
+        <h3 class="chart-title">Répartition par priorité</h3>
+        <div class="chart-placeholder" *ngIf="prioriteLabels.length > 0">
+          <div class="bar-chart-vertical">
+            <div 
+              class="bar-item-v" 
+              *ngFor="let label of prioriteLabels; let i = index">
+              <div 
+                class="bar-v" 
+                [style.height.%]="getBarHeight(prioriteValues[i], getMaxValue(prioriteValues))"
+                [style.background]="getPrioriteColor(label)">
+              </div>
+              <label class="bar-label-v">{{ label }}</label>
+              <span class="bar-value">{{ prioriteValues[i] }}</span>
+            </div>
+          </div>
+        </div>
+        <div *ngIf="prioriteLabels.length === 0" class="empty-chart">
+          Aucune donnée disponible
+        </div>
+      </div>
+
+      <!-- Répartition par type -->
+      <div class="chart-card">
+        <h3 class="chart-title">Répartition par type</h3>
+        <div class="chart-placeholder" *ngIf="typeLabels.length > 0">
+          <div class="bar-chart-vertical">
+            <div 
+              class="bar-item-v" 
+              *ngFor="let label of typeLabels; let i = index">
+              <div 
+                class="bar-v" 
+                [style.height.%]="getBarHeight(typeValues[i], getMaxValue(typeValues))"
+                style="background: #2563eb;">
+              </div>
+              <label class="bar-label-v">{{ label }}</label>
+              <span class="bar-value">{{ typeValues[i] }}</span>
+            </div>
+          </div>
+        </div>
+        <div *ngIf="typeLabels.length === 0" class="empty-chart">
+          Aucune donnée disponible
+        </div>
+      </div>
+    </div>
+
+    <!-- Demandes par application -->
+    <div class="chart-card" *ngIf="appLabels.length > 0">
+      <h3 class="chart-title">Demandes par application</h3>
+      <div class="chart-placeholder" style="min-height: 180px;">
+        <div class="bar-chart-horizontal">
+          <div class="bar-item" *ngFor="let label of appLabels; let i = index">
+            <label class="bar-label">{{ label }}</label>
+            <div class="bar-container">
+              <div 
+                  class="bar" 
+                  [style.width.%]="getBarWidth(appValues[i], getMaxValue(appValues))"
+                  style="background: #10b981;">
+                </div>
+            </div>
+            <span class="bar-count">{{ appValues[i] }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Départements les plus actifs -->
+    <div class="departments-card" *ngIf="deptLabels.length > 0">
+      <h3 class="card-title">Départements les plus actifs</h3>
+      <div class="departments-list">
+        <div class="dept-item" *ngFor="let dept of deptLabels; let i = index">
+          <div class="dept-number">{{ i + 1 }}</div>
+          <div class="dept-info">
+            <span class="dept-name">{{ dept }}</span>
+            <div class="dept-bar-container">
+              <div 
+                class="dept-bar" 
+                [style.width.%]="getBarWidth(deptValues[i], getMaxValue(deptValues))">
+              </div>
+            </div>
+          </div>
+          <span class="dept-count">{{ deptValues[i] }} demandes</span>
+        </div>
+      </div>
+    </div>
+  </ng-container>
+</div>

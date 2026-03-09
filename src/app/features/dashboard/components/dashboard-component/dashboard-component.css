@@ -1,0 +1,7 @@
+/* Dashboard - Bootstrap overrides (minimal) */
+.badge-status-cree, .badge-status-creé, .badge-status-creee { background-color: var(--bs-primary); color: #fff; }
+.badge-status-en_cours_de_traitement_si, .badge-status-en_cours, .badge-status-encours { background-color: var(--bs-warning); color: #000; }
+.badge-status-termine, .badge-status-terminé, .badge-status-terminee, .badge-status-done { background-color: var(--bs-success); color: #fff; }
+.badge-status-en_attente, .badge-status-enattente { background-color: var(--bs-secondary); color: #fff; }
+.badge-status-rejete, .badge-status-rejetee { background-color: var(--bs-danger); color: #fff; }
+.badge-default { background-color: var(--bs-secondary); color: #fff; }

@@ -1,0 +1,400 @@
+<div class="min-vh-100 bg-light">
+  <!-- Hero Header -->
+  <header class="bg-primary text-white py-4">
+    <div class="container">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+        <div>
+          <h1 class="h4 mb-1 d-flex align-items-center gap-2">
+            <i class="bi bi-shield-check"></i>
+            Administration
+          </h1>
+          <p class="mb-0 opacity-75 small">Gestion des utilisateurs, partenaires et configuration système</p>
+        </div>
+        <div class="d-flex gap-3">
+          <div class="bg-white bg-opacity-25 rounded-3 px-3 py-2 text-center min-w-80">
+            <span class="d-block fw-bold fs-5">{{ users.length }}</span>
+            <span class="small opacity-75">Utilisateurs</span>
+          </div>
+          <div class="bg-white bg-opacity-25 rounded-3 px-3 py-2 text-center min-w-80">
+            <span class="d-block fw-bold fs-5">{{ partners?.length || 0 }}</span>
+            <span class="small opacity-75">Partenaires</span>
+          </div>
+          <div class="bg-white bg-opacity-25 rounded-3 px-3 py-2 text-center min-w-80">
+            <span class="d-block fw-bold fs-5">{{ applications.length }}</span>
+            <span class="small opacity-75">Applications</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <div class="container py-4">
+    <ul class="nav nav-tabs mb-4">
+      <li class="nav-item">
+        <button class="nav-link" [class.active]="activeTab === 'users'" (click)="activeTab = 'users'" type="button">
+          <i class="bi bi-people me-1"></i>Utilisateurs
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" [class.active]="activeTab === 'partners'" (click)="activeTab = 'partners'" type="button">
+          <i class="bi bi-handshake me-1"></i>Partenaires
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" [class.active]="activeTab === 'apps'" (click)="activeTab = 'apps'" type="button">
+          <i class="bi bi-grid-3x3-gap me-1"></i>Applications
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" [class.active]="activeTab === 'system'" (click)="activeTab = 'system'" type="button">
+          <i class="bi bi-gear me-1"></i>Configuration
+        </button>
+      </li>
+    </ul>
+
+    <!-- USERS TAB -->
+    <section *ngIf="activeTab === 'users'">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div>
+          <h2 class="h5 mb-1 fw-bold">Utilisateurs</h2>
+          <p class="text-muted small mb-0">{{ filteredUsers.length }} utilisateur(s) sur {{ users.length }} (Active Directory)</p>
+        </div>
+      </div>
+
+      <div class="input-group mb-3" style="max-width: 400px;">
+        <span class="input-group-text"><i class="bi bi-search"></i></span>
+        <input type="text" class="form-control" placeholder="Rechercher par nom, email..."
+          [(ngModel)]="searchTerm" (input)="filterUsers()">
+        <button *ngIf="searchTerm" class="btn btn-outline-secondary" type="button" (click)="searchTerm = ''; filterUsers()">
+          <i class="bi bi-x"></i>
+        </button>
+      </div>
+
+      <div class="table-responsive rounded border">
+        <table class="table table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Utilisateur</th>
+              <th>Rôle</th>
+              <th>Statut</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let user of paginatedUsers" [class.table-secondary]="!isUserActive(user.status)" [class.opacity-75]="!isUserActive(user.status)">
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <span class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold" style="width: 36px; height: 36px; font-size: 14px;">
+                    {{ (user.cn || user.username || '?')[0] | uppercase }}
+                  </span>
+                  <div>
+                    <span class="fw-semibold d-block">{{ user.cn || user.username || 'N/A' }}</span>
+                    <span class="small text-muted" *ngIf="user.email">{{ user.email }}</span>
+                  </div>
+                </div>
+              </td>
+              <td><span class="badge bg-primary">{{ getDisplayRoles(user) }}</span></td>
+              <td>
+                <span class="badge" [ngClass]="isUserActive(user.status) ? 'bg-success' : 'bg-warning text-dark'">
+                  {{ getStatusLabel(user.status) }}
+                </span>
+              </td>
+              <td>
+                <button class="btn btn-sm btn-outline-primary" type="button" (click)="openUserModal(user)" title="Modifier les rôles">
+                  <i class="bi bi-pencil-square"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="text-center py-5 bg-light" *ngIf="filteredUsers.length === 0 && searchTerm">
+          <i class="bi bi-search display-4 text-muted d-block mb-2"></i>
+          <p class="text-muted mb-2">Aucun utilisateur ne correspond à votre recherche</p>
+          <button class="btn btn-secondary" type="button" (click)="searchTerm = ''; filterUsers()">Réinitialiser</button>
+        </div>
+        <div class="text-center py-5 bg-light" *ngIf="users.length === 0 && !searchTerm">
+          <i class="bi bi-people display-4 text-muted d-block mb-2"></i>
+          <p class="text-muted mb-0">Aucun utilisateur trouvé</p>
+        </div>
+      </div>
+
+      <div class="d-flex align-items-center justify-content-between mt-3" *ngIf="filteredUsers.length > 0">
+        <span class="small text-muted">
+          {{ (currentPage - 1) * itemsPerPage + 1 }}-{{ Math.min(currentPage * itemsPerPage, filteredUsers.length) }} sur {{ filteredUsers.length }}
+        </span>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-outline-secondary" type="button" [disabled]="currentPage === 1" (click)="changePage(currentPage - 1)">
+            <i class="bi bi-chevron-left"></i>
+          </button>
+          <span class="btn btn-sm btn-outline-secondary disabled">Page {{ currentPage }}/{{ totalPages }}</span>
+          <button class="btn btn-sm btn-outline-secondary" type="button" [disabled]="currentPage === totalPages" (click)="changePage(currentPage + 1)">
+            <i class="bi bi-chevron-right"></i>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- APPLICATIONS TAB -->
+    <section *ngIf="activeTab === 'apps'">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div>
+          <h2 class="h5 mb-1 fw-bold">Applications / Équipes SI</h2>
+          <p class="text-muted small mb-0">Applications à gérer (équipes SI). Ajoutez une application avec code et libellé.</p>
+        </div>
+        <button class="btn btn-primary" type="button" (click)="openAppModal()">
+          <i class="bi bi-plus me-1"></i>Ajouter une application
+        </button>
+      </div>
+
+      <div class="table-responsive rounded border">
+        <table class="table table-hover mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Code</th>
+              <th>Libellé</th>
+              <th>Actif</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let app of applications">
+              <td><span class="badge bg-primary">{{ app.code || '—' }}</span></td>
+              <td>{{ app.libelle || '—' }}</td>
+              <td>
+                <span class="badge" [ngClass]="app.active ? 'bg-success' : 'bg-warning text-dark'">
+                  {{ app.active ? 'Actif' : 'Inactif' }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="text-center py-5 bg-light" *ngIf="applications.length === 0">
+          <i class="bi bi-grid-3x3-gap display-4 text-muted d-block mb-2"></i>
+          <p class="text-muted mb-0">Aucune application. Cliquez sur « Ajouter une application » pour en créer une.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- PARTNERS TAB -->
+    <section *ngIf="activeTab === 'partners'">
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+        <div>
+          <h2 class="h5 mb-1 fw-bold">Partenaires externes</h2>
+          <p class="text-muted small mb-0">Gestion des partenaires et leurs applications</p>
+        </div>
+        <button class="btn btn-primary" type="button" (click)="openPartnerModal()">
+          <i class="bi bi-plus me-1"></i>Ajouter un partenaire
+        </button>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-6 col-lg-4" *ngFor="let partner of partners">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <h5 class="card-title mb-1">{{ partner.nom }}</h5>
+                  <p class="card-text small text-muted mb-0">{{ partner.emailContact }}</p>
+                </div>
+                <span class="badge" [ngClass]="partner.actif ? 'bg-success' : 'bg-warning text-dark'">
+                  {{ partner.actif ? 'Actif' : 'Inactif' }}
+                </span>
+              </div>
+              <span class="badge bg-info" *ngIf="partner.type">{{ partner.type }}</span>
+              <div class="d-flex gap-2 mt-3 pt-3 border-top">
+                <button class="btn btn-link btn-sm p-0 text-primary" type="button" (click)="openPartnerModal(partner)">Modifier</button>
+                <button class="btn btn-link btn-sm p-0 text-danger" type="button" (click)="deletePartner(partner)">Supprimer</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="text-center py-5 bg-light rounded" *ngIf="!partners || partners.length === 0">
+        <i class="bi bi-handshake display-4 text-muted d-block mb-2"></i>
+        <p class="text-muted mb-0">Aucun partenaire trouvé</p>
+      </div>
+    </section>
+
+    <!-- SYSTEM CONFIG TAB -->
+    <section *ngIf="activeTab === 'system'">
+      <div class="mb-4">
+        <h2 class="h5 mb-1 fw-bold">Configuration système</h2>
+        <p class="text-muted small mb-0">Paramètres de l'application et intégrations</p>
+      </div>
+
+      <div class="row g-3">
+        <div class="col-md-6 col-lg-4" *ngFor="let cfg of systemConfigs" (click)="onSystemConfigClick(cfg)">
+          <div class="card h-100 cursor-pointer">
+            <div class="card-body d-flex align-items-center gap-3">
+              <div class="rounded bg-primary text-white d-flex align-items-center justify-content-center flex-shrink-0" style="width: 48px; height: 48px;">
+                <i [class]="'bi ' + cfg.icon + ' fs-4'"></i>
+              </div>
+              <div class="flex-grow-1 min-w-0">
+                <span class="badge bg-secondary mb-1" *ngIf="cfg.category">{{ cfg.category }}</span>
+                <h5 class="card-title mb-1">{{ cfg.title }}</h5>
+                <p class="card-text small text-muted mb-0">{{ cfg.subtitle }}</p>
+              </div>
+              <i class="bi bi-chevron-right text-muted"></i>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- USER EDIT MODAL -->
+<div class="param-modal-overlay" *ngIf="showUserModal" (click)="closeUserModal()">
+  <div class="param-modal" (click)="$event.stopPropagation()">
+    <div class="param-modal__header">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-person-circle fs-3"></i>
+        <div>
+          <h2 class="param-modal__title">{{ editingUser?.cn || editingUser?.username }}</h2>
+          <p class="mb-0 small opacity-75">{{ editingUser?.email }}</p>
+        </div>
+      </div>
+      <button type="button" class="param-modal__close" (click)="closeUserModal()" aria-label="Fermer">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <div class="param-modal__body" *ngIf="editingUser">
+      <div class="param-modal__field">
+        <span class="badge bg-secondary"><i class="bi bi-building me-1"></i>{{ editingUser.dept || 'Non renseigné' }}</span>
+      </div>
+
+      <div class="param-modal__field">
+        <h6 class="fw-bold mb-1"><i class="bi bi-person-badge me-1"></i>Rôles assignés</h6>
+        <p class="small text-muted mb-2">Cliquez sur <i class="bi bi-x"></i> pour supprimer un rôle</p>
+        <div class="d-flex flex-wrap gap-2">
+          <span *ngFor="let role of displayedUserRoles" class="badge bg-primary d-inline-flex align-items-center gap-1">
+            {{ role }}
+            <button type="button" class="btn-close btn-close-white btn-close-sm" (click)="removeRoleFromUser(role)"
+              title="Supprimer ce rôle" [disabled]="isSavingUser || isSavingEquipe"></button>
+          </span>
+        </div>
+      </div>
+
+      <div class="param-modal__field" *ngIf="availableRolesToAdd.length > 0">
+        <h6 class="fw-bold mb-1"><i class="bi bi-plus-circle me-1"></i>Ajouter un rôle</h6>
+        <div class="d-flex flex-wrap gap-2">
+          <button *ngFor="let role of availableRolesToAdd" type="button" class="param-modal__btn param-modal__btn--secondary"
+            (click)="addRoleToUser(role)" [disabled]="isSavingUser || isSavingEquipe">
+            <i class="bi bi-plus me-1"></i>{{ role }}
+          </button>
+        </div>
+      </div>
+
+      <div class="param-modal__field">
+        <h6 class="fw-bold mb-1"><i class="bi bi-people me-1"></i>Équipes SI</h6>
+        <p class="small text-muted mb-2">Équipes auxquelles l'utilisateur est assigné</p>
+        <div class="d-flex flex-wrap gap-2 mb-2">
+          <span *ngFor="let eq of displayedUserEquipes" class="badge bg-info d-inline-flex align-items-center gap-1">
+            {{ eq }}
+            <button type="button" class="btn-close btn-close-white btn-close-sm" (click)="removeUserFromEquipe(eq)"
+              title="Retirer" [disabled]="isSavingUser || isSavingEquipe"></button>
+          </span>
+        </div>
+        <div class="d-flex flex-wrap gap-2" *ngIf="availableEquipesToAdd.length > 0">
+          <button *ngFor="let eq of availableEquipesToAdd" type="button" class="param-modal__btn param-modal__btn--secondary"
+            (click)="assignUserToEquipe(eq)" [disabled]="isSavingUser || isSavingEquipe">
+            <i class="bi bi-plus me-1"></i>Assigner à {{ eq }}
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="param-modal__footer">
+      <button class="param-modal__btn param-modal__btn--secondary" type="button"
+        (click)="closeUserModal()" [disabled]="isSavingUser || isSavingEquipe">
+        Annuler
+      </button>
+      <button class="param-modal__btn param-modal__btn--primary" type="button"
+        (click)="closeUserModal()" [disabled]="isSavingUser || isSavingEquipe">
+        <i class="bi bi-x-lg"></i>Quitter
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- PARTNER MODAL -->
+<div class="param-modal-overlay" *ngIf="showPartnerModal" (click)="closePartnerModal()">
+  <div class="param-modal" (click)="$event.stopPropagation()">
+    <div class="param-modal__header">
+      <h2 class="param-modal__title">{{ editingPartner?.id ? 'Modifier' : 'Ajouter' }} un partenaire</h2>
+      <button type="button" class="param-modal__close" (click)="closePartnerModal()" aria-label="Fermer">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <div class="param-modal__body" *ngIf="editingPartner">
+      <div class="param-modal__field">
+        <label class="param-modal__label">Nom du partenaire *</label>
+        <input type="text" class="param-modal__input" [(ngModel)]="editingPartner.nom" placeholder="Ex: TechSolutions" required>
+      </div>
+      <div class="param-modal__field">
+        <label class="param-modal__label">Email *</label>
+        <input type="email" class="param-modal__input" [(ngModel)]="editingPartner.emailContact" placeholder="contact@exemple.fr" required>
+      </div>
+      <div class="param-modal__field">
+        <label class="param-modal__label">Type / Applications</label>
+        <input type="text" class="param-modal__input" [(ngModel)]="editingPartner.type" placeholder="ERP, CRM, SIRH">
+      </div>
+      <div class="param-modal__field">
+        <label class="param-modal__label">URL Webhook</label>
+        <input type="url" class="param-modal__input" [(ngModel)]="editingPartner.webhookUrl" placeholder="https://exemple.fr/webhook">
+      </div>
+      <div class="param-modal__field">
+        <label class="param-modal__checkbox-row">
+          <input type="checkbox" [(ngModel)]="editingPartner.actif">
+          <span>Partenaire actif</span>
+        </label>
+      </div>
+    </div>
+    <div class="param-modal__footer">
+      <button class="param-modal__btn param-modal__btn--secondary" type="button" (click)="closePartnerModal()">
+        Annuler
+      </button>
+      <button class="param-modal__btn param-modal__btn--primary" type="button" (click)="savePartner()"
+        [disabled]="isSavingPartner || !editingPartner?.nom || !editingPartner?.emailContact">
+        <i class="bi bi-check-lg"></i>Enregistrer
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- APPLICATION CREATE MODAL -->
+<div class="param-modal-overlay" *ngIf="showAppModal" (click)="closeAppModal()">
+  <div class="param-modal" (click)="$event.stopPropagation()">
+    <div class="param-modal__header">
+      <h2 class="param-modal__title">Ajouter une application</h2>
+      <button type="button" class="param-modal__close" (click)="closeAppModal()" aria-label="Fermer">
+        <i class="bi bi-x-lg"></i>
+      </button>
+    </div>
+    <div class="param-modal__body" *ngIf="editingApp">
+      <div class="param-modal__field">
+        <label class="param-modal__label">Code *</label>
+        <input type="text" class="param-modal__input" [(ngModel)]="editingApp.code" placeholder="Ex: SI_ERP, SI_SAGE" required>
+      </div>
+      <div class="param-modal__field">
+        <label class="param-modal__label">Libellé *</label>
+        <input type="text" class="param-modal__input" [(ngModel)]="editingApp.libelle" placeholder="Ex: Équipe SI ERP" required>
+      </div>
+      <div class="param-modal__field">
+        <label class="param-modal__checkbox-row">
+          <input type="checkbox" [(ngModel)]="editingApp.active">
+          <span>Application active</span>
+        </label>
+      </div>
+    </div>
+    <div class="param-modal__footer">
+      <button class="param-modal__btn param-modal__btn--secondary" type="button" (click)="closeAppModal()" [disabled]="isSavingApp">
+        Annuler
+      </button>
+      <button class="param-modal__btn param-modal__btn--primary" type="button" (click)="saveApp()"
+        [disabled]="isSavingApp || !editingApp?.code?.trim() || !editingApp?.libelle?.trim()">
+        <i class="bi bi-check-lg"></i>Enregistrer
+      </button>
+    </div>
+  </div>
+</div>

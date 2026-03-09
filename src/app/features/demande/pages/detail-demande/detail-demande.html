@@ -1,0 +1,254 @@
+<!-- Chargement -->
+<div *ngIf="isLoading" class="min-vh-50 d-flex flex-column align-items-center justify-content-center py-5">
+  <div class="spinner-border text-primary mb-2" role="status"></div>
+  <p class="text-muted mb-0">Chargement de la demande...</p>
+</div>
+
+<!-- Contenu principal -->
+<div class="min-vh-100 bg-light pb-4" *ngIf="!isLoading && demande">
+  <header class="bg-primary text-white py-4">
+    <div class="container">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <a routerLink="/demandes/mes-demandes" class="text-white text-decoration-none d-inline-flex align-items-center gap-2" title="Retour à la liste">
+          <i class="bi bi-arrow-left"></i><span>Mes demandes</span>
+        </a>
+        <span class="badge bg-white bg-opacity-25">EVO-{{ demande.id }}</span>
+      </div>
+      <h1 class="h4 mb-2 fw-bold">{{ demande.objet }}</h1>
+      <div class="d-flex flex-wrap gap-2 mb-2">
+        <span class="badge bg-white bg-opacity-25">{{ getApplicationDisplay(demande.application) }}</span>
+        <span class="badge" [ngClass]="getStatusClass(demande.statut)">{{ getStatusLabel(demande.statut) }}</span>
+        <span class="badge" [ngClass]="getPriorityClass(demande.niveaupriorite)">{{ getPriorityLabel(demande.niveaupriorite) }}</span>
+      </div>
+      <div class="d-flex flex-wrap gap-3 small opacity-90">
+        <span><i class="bi bi-person me-1"></i>{{ getCreatedByName() }}</span>
+        <span><i class="bi bi-calendar3 me-1"></i>{{ demande.datecreate | date:'dd MMM yyyy à HH:mm' }}</span>
+        <span *ngIf="demande.assignedTo"><i class="bi bi-person-check me-1"></i>{{ demande.assignedTo }}</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="container mt-n2">
+    <div class="row g-4">
+      <main class="col-lg-8">
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <h2 class="h6 fw-bold mb-2"><i class="bi bi-file-text me-1"></i>Description</h2>
+            <p class="mb-0 text-muted">{{ demande.description || 'Aucune description.' }}</p>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3" *ngIf="demande.documents && demande.documents.length">
+          <div class="card-body">
+            <h2 class="h6 fw-bold mb-2"><i class="bi bi-paperclip me-1"></i>Documents ({{ demande.documents.length }})</h2>
+            <ul class="list-group list-group-flush">
+              <li class="list-group-item d-flex align-items-center justify-content-between px-0" *ngFor="let doc of demande.documents">
+                <span><i class="bi bi-file-earmark me-2"></i>{{ doc.nomFichier }}</span>
+                <a [href]="getDocumentDownloadUrl(doc)" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary" title="Télécharger"><i class="bi bi-download"></i></a>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+          <div class="card-body">
+            <ul class="nav nav-tabs card-header-tabs mb-3">
+              <li class="nav-item">
+                <button type="button" class="nav-link" [class.active]="activeTab === 'commentaires'" (click)="setActiveTab('commentaires')">
+                  <i class="bi bi-chat-dots me-1"></i>Commentaires
+                  <span class="badge bg-secondary ms-1" *ngIf="demande.commentaires && demande.commentaires.length">{{ demande.commentaires.length }}</span>
+                </button>
+              </li>
+              <li class="nav-item">
+                <button type="button" class="nav-link" [class.active]="activeTab === 'historique'" (click)="setActiveTab('historique')">
+                  <i class="bi bi-clock-history me-1"></i>Historique
+                </button>
+              </li>
+            </ul>
+
+            <div *ngIf="activeTab === 'commentaires'">
+              <div class="text-center py-4 text-muted" *ngIf="!demande.commentaires || !demande.commentaires.length">
+                <i class="bi bi-chat display-6 d-block mb-2"></i>Aucun commentaire
+              </div>
+              <div *ngIf="demande.commentaires && demande.commentaires.length" class="mb-3">
+                <article class="card mb-2 border-0 bg-light" *ngFor="let c of demande.commentaires">
+                  <div class="card-body py-2">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                      <span class="rounded-circle bg-primary text-white d-inline-flex align-items-center justify-content-center fw-bold" style="width: 28px; height: 28px; font-size: 12px;">{{ getCommentAuteur(c).charAt(0) || '?' }}</span>
+                      <div>
+                        <strong class="small">{{ getCommentAuteur(c) }}</strong>
+                        <time class="small text-muted d-block" *ngIf="getCommentDate(c)">{{ getCommentDate(c) | date:'dd/MM/yyyy HH:mm' }}</time>
+                      </div>
+                    </div>
+                    <p class="small mb-0">{{ getCommentContenu(c) }}</p>
+                  </div>
+                </article>
+              </div>
+              <div class="d-flex gap-2">
+                <textarea class="form-control flex-grow-1" [(ngModel)]="newComment" placeholder="Ajouter un commentaire..." rows="3" [disabled]="isAddingComment"></textarea>
+                <button type="button" class="btn btn-primary align-self-end" (click)="addComment()" [disabled]="!(newComment || '').trim() || isAddingComment">
+                  <span *ngIf="!isAddingComment"><i class="bi bi-send me-1"></i>Envoyer</span>
+                  <span *ngIf="isAddingComment"><i class="bi bi-arrow-repeat spin me-1"></i>Envoi...</span>
+                </button>
+              </div>
+            </div>
+
+            <div *ngIf="activeTab === 'historique'">
+              <div class="text-center py-4 text-muted" *ngIf="!historique.length">
+                <i class="bi bi-clock display-6 d-block mb-2"></i>Aucun historique de changement de statut
+              </div>
+              <div class="border-start border-2 border-primary ps-3" *ngIf="historique.length">
+                <div class="mb-3" *ngFor="let item of historique">
+                  <strong class="d-block">{{ getHistoriqueLabel(item) }}</strong>
+                  <span class="small text-muted" *ngIf="getHistoriqueDate(item)">{{ getHistoriqueDate(item) | date:'dd/MM/yyyy HH:mm' }}</span>
+                  <span class="small text-muted d-block">Par {{ getHistoriqueUser(item) }}</span>
+                  <p class="small mb-0 mt-1" *ngIf="item.commentaire">{{ item.commentaire }}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <aside class="col-lg-4">
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <h3 class="h6 fw-bold mb-3"><i class="bi bi-lightning-charge me-1"></i>Actions</h3>
+            <div class="d-grid gap-2" *ngIf="canShowResolueButton() && !isDemandeRejetee()">
+              <button type="button" class="btn btn-success" (click)="openResolueModalMethod()">
+                <i class="bi bi-check-all me-1"></i>Résolue
+              </button>
+            </div>
+            <div class="d-grid gap-2" *ngIf="canShowActions()">
+              <button type="button" class="btn btn-success" *ngIf="canValidateOrReject()" (click)="markAsResolved()">
+                <i class="bi bi-check-circle me-1"></i>Valider
+              </button>
+              <button type="button" class="btn btn-danger" *ngIf="canValidateOrReject()" (click)="openRejectModal()">
+                <i class="bi bi-x-circle me-1"></i>Rejeter
+              </button>
+              <button type="button" class="btn btn-warning text-dark" *ngIf="canEscalateToAdmin()" (click)="escaladerAdmin()">
+                <i class="bi bi-arrow-up-circle me-1"></i>Escalader Admin
+              </button>
+              <button type="button" class="btn btn-info" *ngIf="canEscalateToPartenaire()" (click)="escaladerPartenaire()">
+                <i class="bi bi-people me-1"></i>Escalader Partenaire
+              </button>
+            </div>
+            <p class="small text-muted mb-0" *ngIf="!isDemandeRejetee() && !isDemandeTraitee() && !canShowActions() && !canShowResolueButton()" role="status">
+              <i class="bi bi-info-circle me-1"></i>Vous n'avez pas les permissions pour gérer cette demande.
+            </p>
+            <p class="small text-muted mb-0" *ngIf="isDemandeRejetee()" role="status">
+              <i class="bi bi-x-circle me-1"></i>Cette demande a été rejetée.
+            </p>
+            <p class="small text-muted mb-0" *ngIf="isDemandeTraitee() && !isDemandeRejetee()" role="status">
+              <i class="bi bi-check-circle me-1"></i>Cette demande a déjà été traitée.
+            </p>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mb-3">
+          <div class="card-body">
+            <h3 class="h6 fw-bold mb-3"><i class="bi bi-info-circle me-1"></i>En bref</h3>
+            <dl class="row mb-0 small">
+              <dt class="col-5 text-muted">Application</dt>
+              <dd class="col-7">{{ getApplicationDisplay(demande.application) }}</dd>
+              <dt class="col-5 text-muted">Créé par</dt>
+              <dd class="col-7">{{ getCreatedByName() }}</dd>
+              <dt class="col-5 text-muted">Date</dt>
+              <dd class="col-7">{{ demande.datecreate | date:'dd/MM/yyyy' }}</dd>
+              <ng-container *ngIf="demande.departement">
+                <dt class="col-5 text-muted">Département</dt>
+                <dd class="col-7">{{ demande.departement }}</dd>
+              </ng-container>
+              <ng-container *ngIf="demande.assignedTo">
+                <dt class="col-5 text-muted">Assigné à</dt>
+                <dd class="col-7">{{ demande.assignedTo }}</dd>
+              </ng-container>
+            </dl>
+          </div>
+        </div>
+
+        <div class="card border-0 shadow-sm">
+          <div class="card-body">
+            <button type="button" class="btn btn-outline-primary w-100" (click)="goToEdit()">
+              <i class="bi bi-pencil me-1"></i>Modifier la demande
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- Demande introuvable -->
+<div class="text-center py-5" *ngIf="!isLoading && !demande">
+  <i class="bi bi-exclamation-triangle text-warning display-4 d-block mb-2"></i>
+  <h2 class="h5">Demande introuvable</h2>
+  <p class="text-muted mb-3">Cette demande n'existe pas ou a été supprimée.</p>
+  <a routerLink="/demandes/mes-demandes" class="btn btn-primary">
+    <i class="bi bi-arrow-left me-1"></i>Retour aux demandes
+  </a>
+</div>
+
+<!-- Modal validation -->
+<div class="modal fade" [class.show]="openValidationModal" [style.display]="openValidationModal ? 'block' : 'none'" *ngIf="openValidationModal" (click)="closeValidationModal()">
+  <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="bi me-2" [ngClass]="{
+            'bi-check-circle': validationAction === 'valider',
+            'bi-x-circle': validationAction === 'rejeter',
+            'bi-lock': validationAction === 'cloturer',
+            'bi-arrow-up-circle': validationAction === 'escalade_admin',
+            'bi-people': validationAction === 'escalade_partenaire'
+          }"></i>
+          {{ validationAction === 'valider' ? 'Valider la demande' : validationAction === 'rejeter' ? 'Rejeter la demande' : validationAction === 'cloturer' ? 'Clôturer la demande' : validationAction === 'escalade_admin' ? 'Escalade vers Admin' : 'Escalade vers Partenaire' }}
+        </h5>
+        <button type="button" class="btn-close" (click)="closeValidationModal()" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <textarea class="form-control" [(ngModel)]="validationCommentaire" placeholder="Commentaire (obligatoire)..." rows="4"
+          [class.is-invalid]="!validationCommentaire?.trim() && isValidating"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeValidationModal()" [disabled]="isValidating">Annuler</button>
+        <button type="button" class="btn"
+          [ngClass]="{
+            'btn-success': validationAction === 'valider',
+            'btn-danger': validationAction === 'rejeter',
+            'btn-secondary': validationAction === 'cloturer',
+            'btn-warning text-dark': validationAction === 'escalade_admin',
+            'btn-info': validationAction === 'escalade_partenaire'
+          }"
+          (click)="submitValidation()" [disabled]="!validationCommentaire?.trim() || isValidating">
+          <span *ngIf="!isValidating"><i class="bi bi-check me-1"></i>Confirmer</span>
+          <span *ngIf="isValidating"><i class="bi bi-arrow-repeat spin me-1"></i>En cours...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show"></div>
+</div>
+
+<!-- Modal Marquer résolue -->
+<div class="modal fade" [class.show]="openResolueModal" [style.display]="openResolueModal ? 'block' : 'none'" *ngIf="openResolueModal" (click)="closeResolueModal()">
+  <div class="modal-dialog modal-dialog-centered" (click)="$event.stopPropagation()">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-check-all me-2"></i>Marquer la demande comme résolue</h5>
+        <button type="button" class="btn-close" (click)="closeResolueModal()" aria-label="Fermer"></button>
+      </div>
+      <div class="modal-body">
+        <textarea class="form-control" [(ngModel)]="resolueCommentaire" placeholder="Commentaire (optionnel)..." rows="4"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" (click)="closeResolueModal()" [disabled]="isSubmittingResolue">Annuler</button>
+        <button type="button" class="btn btn-success" (click)="submitResolue()" [disabled]="isSubmittingResolue">
+          <span *ngIf="!isSubmittingResolue"><i class="bi bi-check me-1"></i>Résolue</span>
+          <span *ngIf="isSubmittingResolue"><i class="bi bi-arrow-repeat spin me-1"></i>En cours...</span>
+        </button>
+      </div>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show"></div>
+</div>
